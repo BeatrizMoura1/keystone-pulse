@@ -12,6 +12,7 @@
     "db:init": "node db/manage.cjs init",
     "db:migrate": "node db/manage.cjs migrate",
     "db:seed:demo": "node db/manage.cjs seed-demo",
+    "db:refresh:demo": "node db/refresh-demo.cjs",
     "db:finalize-weeks": "node db/finalize-weeks.cjs"
   },
   "engines": {

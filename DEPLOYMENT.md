@@ -444,6 +444,74 @@ The existing `db/expand-demo.cjs` CLI retains its intentional `localhost` /
 empty-database seed is the portable rebuild path; no safety restriction was
 silently removed. A static demo is not a recurring cohort finalization scheduler.
 
+## Refresh an existing fictional demo before a presentation
+
+`npm run db:refresh:demo -- --dry-run --demo-database <DB_NAME>` previews an
+additive refresh in a rolled-back transaction. After reviewing the aggregate
+summary, repeat with `--apply`. This maintenance command is separate from the
+empty-database seed; it never resets tables or runs on application startup.
+
+Use the authorized maintenance connection for the actual demo database, with
+verified TLS for Neon. To load a separate private file without changing local
+`.env`, use Node's `--env-file`, for example:
+
+```powershell
+node --env-file="C:\path\to\private-demo.env" db/refresh-demo.cjs --dry-run --demo-database <DB_NAME>
+node --env-file="C:\path\to\private-demo.env" db/refresh-demo.cjs --apply --demo-database <DB_NAME>
+```
+
+The exact database name, `DEMO_AUTH_ENABLED=true` and the unchanged approved
+`MIN_RESPONSES=5` are required. It refuses unknown identity issuers/teams. Only
+the existing explicitly fictional expansion accounts receive missing synthetic
+eligibility/answers, generated through the existing questionnaire contract.
+Existing answers, ownership links and booking history remain unchanged. Missing
+demo cohorts are added and elapsed cohorts are finalized; no historical cohort
+is reopened. The existing manifest-scoped historical import is used only inside
+the transaction, with original function definitions restored before commit.
+Reporting/privacy policy and role permissions are never modified.
+
+The command checks all eight completed Lisbon weeks, all three department
+releases, all four Manager team releases, shared themes, attention trends and
+chart rendering through the existing reporting implementation before committing.
+It adds future 50-minute slots using the existing fictional providers, including
+online and in-person availability, and a new presentation Employee booking only
+when that account lacks a future booking. Past/cancelled bookings are retained.
+Session and reminder timestamps come from PostgreSQL and are formatted by the
+existing Lisbon date/time helpers. On 30 November 2026 the added slots fall on
+1–10 December 2026; original November history stays intact.
+
+The summary reports additions, released weeks and counts, session dates and
+preservation checks. A private snapshot of fictional application records is
+written outside the repository/public directory in the OS temporary directory;
+it contains no database credentials. Repeating the command in the same week adds
+no duplicate responses, slots or presentation bookings. A failure rolls back all
+data/function changes; PostgreSQL identity sequences can still advance. Do not
+run integration tests against Neon: use a disposable local baseline as above.
+
+Verified live demo refresh on **30 November 2026**: the authorized Neon
+maintenance connection added **49 synthetic responses** (24 for the week of
+16 November; 25 for 23 November), four missing team/week snapshots and eight
+finalizations. No Employees were added. All eight completed weeks from 5 October
+through 23 November now release safe organization, all three department and all
+four team metrics, shared themes and measured attention trends. Existing records
+and database function definitions were verified unchanged, apart from closing
+elapsed open cohorts. The deployed Render role APIs confirmed the new releases
+with `MIN_RESPONSES=5`; fourteen unauthorized/cross-role reads were rejected and
+reporting payloads contained aggregates only.
+
+The same refresh added **eight future 50-minute slots**, on 1, 3, 4, 7, 8 and
+10 December 2026, including online/in-person formats and existing fictional
+provider names. All 16 persisted session records have complete valid fields.
+The presentation Employee's existing future booking was retained; its Home
+reminder matches My sessions. A separate booking/confirmation test against Neon
+verified the same persisted Lisbon timestamp throughout availability,
+confirmation, My sessions and Home, then rolled back without changing bookings.
+These are database changes visible to the existing deployed application; no
+application redeployment or privacy-policy change was required.
+The final complete suite after the live refresh passed **254/254 tests**, with
+zero failures/skips, against a disposable local PostgreSQL baseline; Neon was
+not used by the regression suite.
+
 ## Authentication integration boundary
 
 ### Presentation accounts
