@@ -1,0 +1,114 @@
+{
+  "version": "v1",
+  "description": "Contract between TeamPulse (Node, caller) and Keystone (Python, knowledge service). Both test suites read this file: TeamPulse checks that the context it builds has exactly these shapes, Keystone checks that it accepts these requests and answers with these keys.",
+  "authentication": {
+    "header": "Authorization",
+    "scheme": "Bearer <KEYSTONE_SERVICE_KEY>",
+    "user_header": "X-Keystone-User",
+    "user_header_value": "UUID of the TeamPulse account, taken from the TeamPulse server session"
+  },
+  "endpoints": [
+    {"method": "GET", "path": "/api/v1/health", "auth": false},
+    {"method": "POST", "path": "/api/v1/ask", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/conversations", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/conversations/{id}", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "DELETE", "path": "/api/v1/conversations/{id}", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/documents/{id}", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "POST", "path": "/api/v1/ratings", "auth": true, "roles": ["employee", "manager", "hr", "knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/admin/documents", "auth": true, "roles": ["knowledge_admin"]},
+    {"method": "POST", "path": "/api/v1/admin/documents", "auth": true, "roles": ["knowledge_admin"]},
+    {"method": "DELETE", "path": "/api/v1/admin/documents/{id}", "auth": true, "roles": ["knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/admin/ratings", "auth": true, "roles": ["knowledge_admin"]},
+    {"method": "GET", "path": "/api/v1/admin/unanswered", "auth": true, "roles": ["knowledge_admin"]}
+  ],
+  "ask_requests": {
+    "employee": {
+      "question": "Is there anything that could help me with a stressful week?",
+      "conversation_id": null,
+      "context": {
+        "role": "employee",
+        "activities": [
+          {"id": "1", "title": "Managing pressure and recovery", "description": "Practical techniques for busy periods.", "type": "Webinar", "starts_at": "2026-12-17T14:00:00.000Z", "duration_minutes": 45, "format": "Online", "registered": false},
+          {"id": "2", "title": "Engineering shared priorities workshop", "description": "Coordinate shared priorities and supportive team practices.", "type": "Workshop", "starts_at": "2026-12-22T14:00:00.000Z", "duration_minutes": 60, "format": "Online", "registered": true}
+        ]
+      }
+    },
+    "manager": {
+      "question": "What should my team do about workload?",
+      "conversation_id": null,
+      "context": {
+        "role": "manager",
+        "teams": [
+          {"team_id": "1", "name": "Platform", "week_start": "2026-11-30", "available": true, "response_count": 7,
+           "scores": {"wellbeing": 6.4, "workloadBalance": 4.1, "stress": 6.2, "teamIntegration": 7.1, "psychologicalSafety": 7.4},
+           "monthly_change": {"wellbeing": -0.3, "workloadBalance": -1.2, "stress": 0.8, "teamIntegration": 0.2, "psychologicalSafety": null},
+           "themes": [{"label": "Workload", "percentage": 57}, {"label": "Deadlines", "percentage": 43}]}
+        ],
+        "actions": [
+          {"id": "1", "team_id": "1", "title": "Agree next-cycle Platform capacity", "area": "workloadBalance", "area_label": "Workload Balance", "status": "completed", "target_date": "2026-12-04"}
+        ]
+      }
+    },
+    "hr": {
+      "question": "Which activities should we run next month?",
+      "conversation_id": null,
+      "context": {
+        "role": "hr",
+        "organization": {"week_start": "2026-11-30", "available": true, "response_count": 41, "participation": 78,
+          "scores": {"wellbeing": 6.6, "workloadBalance": 5.0, "stress": 5.9, "teamIntegration": 7.0, "psychologicalSafety": 7.2},
+          "monthly_change": {"wellbeing": -0.2, "workloadBalance": -0.6, "stress": 0.4, "teamIntegration": 0.1, "psychologicalSafety": 0.0},
+          "themes": [{"label": "Workload", "percentage": 38}]},
+        "departments": [
+          {"department_id": "1", "name": "Engineering", "week_start": "2026-11-30", "available": true,
+           "scores": {"wellbeing": 6.2, "workloadBalance": 4.4, "stress": 6.3, "teamIntegration": 7.0, "psychologicalSafety": 7.3},
+           "monthly_change": {"wellbeing": -0.4, "workloadBalance": -0.9, "stress": 0.7, "teamIntegration": 0.0, "psychologicalSafety": 0.1}},
+          {"department_id": "3", "name": "People and Operations", "week_start": null, "available": false, "scores": {}, "monthly_change": {}}
+        ],
+        "insights": [
+          {"department_id": "1", "department_name": "Engineering", "area": "workloadBalance", "area_label": "Workload Balance", "source_week": "2026-11-30", "value": 4.4, "change": -0.9}
+        ],
+        "activities": [
+          {"id": "1", "title": "Engineering shared priorities workshop", "type": "workshop", "area": "workloadBalance", "department_id": "1", "department_name": "Engineering", "status": "upcoming", "publication": "published", "starts_at": "2026-12-22T14:00:00.000Z", "registration_count": 4}
+        ]
+      }
+    },
+    "knowledge_admin": {
+      "question": "How many psychologist sessions can an employee book per year?",
+      "conversation_id": null,
+      "context": {"role": "knowledge_admin"}
+    }
+  },
+  "ask_response": {
+    "answer": "Text of the answer, or \"No answer found.\"",
+    "sources": [{"id": 1, "name": "Wellbeing Support Guide"}],
+    "data_sources": ["Upcoming activities"],
+    "suggestions": [{"kind": "activity", "activity_id": "1", "title": "Managing pressure and recovery"}],
+    "conversation_id": 1,
+    "title": "Is there anything that could help me with a stressful week?",
+    "message_id": 2
+  },
+  "suggestion_kinds": {
+    "employee": {
+      "activity": ["kind", "activity_id", "title"],
+      "support_sessions": ["kind"]
+    },
+    "manager": {
+      "existing_action": ["kind", "action_id", "title"],
+      "new_action": ["kind", "team_id", "team_name", "area", "title", "description", "source_week"]
+    },
+    "hr": {
+      "existing_activity": ["kind", "activity_id", "title"],
+      "new_activity": ["kind", "department_id", "department_name", "area", "type", "format", "duration_minutes", "title", "description", "source_week"]
+    },
+    "knowledge_admin": {}
+  },
+  "errors": {
+    "401": {"detail": "Service authentication failed"},
+    "403": {"detail": "The context does not match the account's role"},
+    "404": {"detail": "Conversation not found"},
+    "422": {"detail": "Validation errors, as a list"},
+    "429": {"error": "Keystone is busy, please try again in a minute."},
+    "502": {"error": "The AI service failed, please try again."},
+    "503": {"detail": "Keystone cannot reach its database right now, please try again in a minute."}
+  }
+}

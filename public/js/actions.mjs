@@ -55,9 +55,9 @@ export function renderActionForm(data, prefill = {}) {
     if (!data.teams.some((team) => team.id === selectedTeam)) throw new Error("This team is no longer available.");
     return `<form id="action-form" class="action-form"><p id="action-origin" class="field-help">${prefill.sourceWeek ? `Based on an available aggregate change for the week of ${e(dateLabel(prefill.sourceWeek))}.` : "General team action. No measured insight is linked."}</p>${prefill.sourceWeek ? `<input type="hidden" name="sourceWeek" value="${e(prefill.sourceWeek)}">` : ""}
         <label>Team<select name="teamId" required>${data.teams.map((team) => `<option value="${e(team.id)}"${team.id === selectedTeam ? " selected" : ""}>${e(team.name)}</option>`).join("")}</select></label>
-        <label>Title<input name="title" maxlength="180" required autocomplete="off"></label>
+        <label>Title<input name="title" maxlength="180" required autocomplete="off" value="${e(prefill.title ?? "")}"></label>
         <label>Related area<select name="area" required>${ACTION_AREAS.map((area) => `<option value="${area.key}"${area.key === prefill.area ? " selected" : ""}>${area.label}</option>`).join("")}</select></label>
-        <label>Description<textarea name="description" maxlength="2000" rows="3" required placeholder="Describe a team-level improvement, without individual employee information."></textarea></label>
+        <label>Description<textarea name="description" maxlength="2000" rows="3" required placeholder="Describe a team-level improvement, without individual employee information.">${e(prefill.description ?? "")}</textarea></label>
         <div class="action-form-pair"><label>Owner<select name="owner"><option value="team_manager">Team Manager</option></select></label><label>Target date<input type="date" name="targetDate" required></label></div>
         <label>Status<select name="status">${ACTION_STATUSES.map((status) => `<option value="${status.key}">${status.label}</option>`).join("")}</select></label><p id="action-form-error" class="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" data-close-dialog>Cancel</button><button type="submit" class="button">Create action plan</button></div></form>`;
 }

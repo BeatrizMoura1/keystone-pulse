@@ -10,7 +10,8 @@ function createApp(options) {
     app.set("trust proxy", config.trustProxy);
     app.disable("x-powered-by");
 
-    // Middleware
+    // Middleware. Knowledge admin uploads (base64 files up to 5 MB) are the only larger bodies.
+    app.use("/api/knowledge-admin/documents", express.json({ limit: "7mb" }));
     app.use(express.json({ limit: "16kb" }));
 
     // Serve the frontend files from /public

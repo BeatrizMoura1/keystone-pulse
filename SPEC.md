@@ -548,3 +548,55 @@ The MVP will be considered functional when:
 8. An employee can request/book a psychologist session.
 9. The main user flows work without relying on hard-coded production data.
 10. The application respects the privacy rules defined in this specification.
+
+---
+
+## 11. Assignment 3: merger with Keystone
+
+TeamPulse merges with **Keystone**, a secure assistant that answers questions from the company's own documents,
+names the documents it used, and says "No answer found." when they do not contain the answer. The merged product
+keeps TeamPulse's privacy model and adds Keystone's cited answers and its admin side. The assistant is called
+**Ask Keystone** inside TeamPulse.
+
+Principle of the merger: **gate before generate.** Nothing a user may not see reaches the LLM. Documents are filtered
+in SQL by department and team; wellbeing data reaches the LLM only as the aggregates TeamPulse already releases to
+that role, after its minimum-response and complementary-suppression rules.
+
+### 11.1 Roles
+
+| Role | Assistant uses | New screens |
+| --- | --- | --- |
+| Employee | Documents for everyone, their team and their department; their upcoming activities | Ask Keystone |
+| Manager | Documents for everyone, their teams and those teams' departments; their own teams' released results and action plans | Ask Keystone |
+| HR | Documents for everyone; released organization and department results, safe insights, activity catalogue with counts | Ask Keystone |
+| Knowledge admin (new) | Every document; no wellbeing data | Documents, Ratings, Unanswered questions, Ask Keystone |
+
+The Knowledge admin has no team and no access to any TeamPulse dashboard. Demo account: Rui Carvalho
+(`admin-knowledge`), entered through the same Demo Access.
+
+### 11.2 User stories
+
+| ID | Story | Acceptance criteria |
+| --- | --- | --- |
+| K1 | As an employee, I want to ask a question and get an answer with its sources, so I can trust and check it. | Every answer other than "No answer found." cites at least one document or data section; a source document opens in a panel. |
+| K2 | As an employee, I want to be told when the documents do not contain the answer. | A reply without a permitted source becomes "No answer found."; it carries no suggestions. |
+| K3 | As a user, I only get answers from content I may see. | A Platform employee never gets the Product team's confidential launch recovery plan; a Customer Support employee gets no Engineering text; HR gets documents for everyone only. Checked in the prompt itself. |
+| K4 | As an employee, I want activities described from my question, so I can find support that fits. | Suggested activities are only upcoming activities I may join; each opens the existing activity dialog with Register. Distress leads to the confidential psychologist sessions. The assistant never sees my check-ins or bookings and never diagnoses. |
+| K5 | As a manager, I want suggested actions for my own team, new or existing, based on its released results. | Existing actions are only my own team's; new actions only for my teams and the four action areas; a suggestion opens the existing action form prefilled; I save it myself. A new action is linked to the released week only when that area fell. |
+| K6 | As HR, I want suggested activities, new or existing, based on department and organization results by measure. | Existing activities come only from the catalogue; new ones need a known department (or all employees), area, type and format; they open the activity form prefilled as a draft; HR publishes. |
+| K7 | As a Knowledge admin, I want to upload and delete documents and choose who sees them. | Upload txt/md/pdf up to 5 MB for everyone, a department or a team; it is searchable at once; deleted documents never appear in answers; answers that cited them are hidden. |
+| K8 | As a Knowledge admin, I want to see ratings and unanswered questions, to know which documents to fix or add. | Ratings and unanswered questions are listed newest first with the asker's role, never a name. Manager and HR entries show no question or answer text, because they contain team or department results. |
+| K9 | As a user, I want my chats saved, reopened and deleted. | Chats survive sign-out; a deleted chat disappears with its messages. |
+| K10 | As a user, I want TeamPulse to keep working when Keystone does not. | If Keystone is slow, down or not configured, Ask Keystone shows a clear message and every other TeamPulse screen works. |
+
+### 11.3 Decisions
+
+- Two services, one database: TeamPulse (Node) keeps the UI, Demo Access, sessions and the privacy aggregates;
+  Keystone (Python, `keystone/`) owns the `knowledge` schema and the LLM call. They talk through the versioned REST
+  API in `contracts/keystone-api-v1.json`, authenticated with a shared service key. The browser never calls Keystone.
+- The LLM suggests; a person decides. No action or activity is created without the Manager or HR saving the form.
+- At most three suggestions per answer. Suggestions that name anything outside the user's own context are dropped.
+- Keystone's admin features are kept. Change from Keystone's Assignment 2: the asker's name is no longer shown
+  in ratings and unanswered questions (role instead), following TeamPulse's privacy principle.
+
+Details, data model, API and test results: [docs/MERGER.md](docs/MERGER.md).

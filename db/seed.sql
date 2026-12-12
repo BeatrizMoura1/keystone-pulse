@@ -37,7 +37,8 @@ INSERT INTO identity.users (user_id, sso_issuer, sso_subject, display_name, role
     ('00000000-0000-4000-8000-000000000103', 'https://sso.example.invalid', 'manager-customer', 'Teresa Azevedo', 'manager'),
     ('00000000-0000-4000-8000-000000000104', 'https://sso.example.invalid', 'manager-operations', 'Nuno Faria', 'manager'),
     ('00000000-0000-4000-8000-000000000201', 'https://sso.example.invalid', 'hr-marta', 'Marta Pinto', 'hr'),
-    ('00000000-0000-4000-8000-000000000202', 'https://sso.example.invalid', 'hr-hugo', 'Hugo Ramos', 'hr');
+    ('00000000-0000-4000-8000-000000000202', 'https://sso.example.invalid', 'hr-hugo', 'Hugo Ramos', 'hr'),
+    ('00000000-0000-4000-8000-000000000301', 'https://sso.example.invalid', 'admin-knowledge', 'Rui Carvalho', 'knowledge_admin');
 
 INSERT INTO identity.teams (team_id, department_id, name, manager_user_id) VALUES
     (1, 1, 'Platform', '00000000-0000-4000-8000-000000000101'),

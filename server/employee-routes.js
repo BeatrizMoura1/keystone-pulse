@@ -9,10 +9,12 @@ const { createEmployeeAppointments } = require("./employee-appointments");
 const { createActivitySupport } = require("./activity-support");
 const { createTeamEvents } = require("./team-events");
 const { readApplicationConfig } = require("./config");
+const { installAssistantRoutes } = require("./assistant-routes");
+const { createKeystoneClient } = require("./keystone-client");
 
 function installEmployeeRoutes(app, { getPool = () => require("./db").pool,
     sessionSecret, sessionStore, prototypeAccess, demoAuthEnabled,
-    minimumResponses = () => process.env.MIN_RESPONSES } = {}) {
+    minimumResponses = () => process.env.MIN_RESPONSES, keystone = createKeystoneClient() } = {}) {
     const config = readApplicationConfig();
     sessionSecret ??= config.sessionSecret;
     // An injected legacy prototype option keeps its local-only meaning.
@@ -85,8 +87,9 @@ function installEmployeeRoutes(app, { getPool = () => require("./db").pool,
         await save(req);
         res.status(204).end();
     });
-    for (const role of ["manager", "hr"]) {
-        app.post(`/api/prototype/${role}-session`, requireDemoAccess, async (req, res) => {
+    // Keystone merger: the Knowledge admin enters through the same Demo Access.
+    for (const [path, role] of [["manager", "manager"], ["hr", "hr"], ["knowledge-admin", "knowledge_admin"]]) {
+        app.post(`/api/prototype/${path}-session`, requireDemoAccess, async (req, res) => {
             if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length)
                 return res.status(400).json({ error: "Unexpected access fields." });
             // Browser role selection only chooses a fixed fictional demo account.
@@ -207,6 +210,8 @@ function installEmployeeRoutes(app, { getPool = () => require("./db").pool,
     activitiesRouter.post("/", async (req, res) => res.status(201).json(await hrActivities.create(req.hrId, req.body)));
     activitiesRouter.put("/:id", async (req, res) => res.json(await hrActivities.update(req.hrId, req.params.id, req.body)));
     app.use("/api/hr/activities", activitiesRouter);
+    installAssistantRoutes(app, { keystone, accounts: service,
+        services: { activitySupport, reporting, actions, hrActivities } });
     app.use("/api", (req, res) => res.status(404).json({ error: "This service is unavailable." }));
     app.use((error, req, res, next) => {
         if (res.headersSent) return next(error);

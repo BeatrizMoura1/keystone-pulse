@@ -653,3 +653,22 @@ References: [Express sessions](https://expressjs.com/en/resources/middleware/ses
 [proxy trust](https://expressjs.com/en/guide/behind-proxies/),
 [pg TLS](https://node-postgres.com/features/ssl),
 [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/).
+
+## Keystone service on Render (Assignment 3 merger)
+
+Keystone runs as a second Render Web Service from the same repository, using the same Neon database.
+
+1. **Database (once)**: on the existing Neon database run `npm run db:migrate` (adds the `knowledge_admin` role and
+   the fictional Knowledge admin; review `db/migrations/20261212_knowledge_admin_role.sql` first), then
+   `npm run db:migrate -- --check`. Then, with Keystone's `DATABASE_URL` pointing to Neon (direct endpoint,
+   `sslmode=require`), run `cd keystone && python -m db.reset` once. That command drops and recreates **only** the
+   `knowledge` schema; it never touches TeamPulse's schemas.
+2. **Keystone Web Service**: root directory `keystone`, build `pip install -r requirements.txt`, start
+   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/api/v1/health`. Environment:
+   `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `KEYSTONE_SERVICE_KEY` (≥ 32 random characters; secret).
+3. **TeamPulse Web Service**: add `KEYSTONE_URL` (Keystone's `https://…onrender.com` URL; plain http is refused in
+   production except to the same machine) and the same `KEYSTONE_SERVICE_KEY` (secret). Optional
+   `KEYSTONE_TIMEOUT_MS` (default 10000) and `KEYSTONE_ASK_TIMEOUT_MS` (default 90000).
+
+Keystone's URL is reachable from the internet, as the assignment requires, but every endpoint except the health
+check refuses calls without the service key. Browsers only ever call TeamPulse.

@@ -28,7 +28,7 @@ function configuredMinimum(value) {
 
 function createReporting(getPool, { minimumResponses = () => process.env.MIN_RESPONSES } = {}) {
     async function prototypeAccount(role) {
-        const subject = { manager: "manager-platform", hr: "hr-marta" }[role];
+        const subject = { manager: "manager-platform", hr: "hr-marta", knowledge_admin: "admin-knowledge" }[role];
         if (!subject) throw error(403, "This prototype role is unavailable.");
         const { rows } = await getPool().query(`SELECT user_id FROM identity.users
             WHERE sso_issuer = $1 AND sso_subject = $2 AND role = $3 AND is_active`,

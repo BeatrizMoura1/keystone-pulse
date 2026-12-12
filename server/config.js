@@ -65,4 +65,26 @@ function readDatabaseConfig(env = process.env) {
     return { host: env.DB_HOST, port, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD,
         max, ssl, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, statement_timeout: 10000, query_timeout: 12000 };
 }
-module.exports = { readApplicationConfig, readDatabaseConfig };
+// Keystone knowledge service (Python). Optional: without a URL and key the
+// assistant and Knowledge admin screens report that Keystone is unavailable,
+// and every other TeamPulse flow keeps working.
+function readKeystoneConfig(env = process.env) {
+    const url = env.KEYSTONE_URL?.trim() || null;
+    const serviceKey = env.KEYSTONE_SERVICE_KEY || null;
+    if (url) {
+        let parsed;
+        try { parsed = new URL(url); } catch { throw invalid("KEYSTONE_URL must be an http(s) URL, e.g. http://127.0.0.1:8000."); }
+        if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash)
+            throw invalid("KEYSTONE_URL must be an http(s) URL without credentials, query or fragment.");
+        // Plain http is allowed only to this same machine (loopback), never across a network.
+        const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname);
+        if ((env.NODE_ENV ?? "development") === "production" && parsed.protocol !== "https:" && !loopback)
+            throw invalid("KEYSTONE_URL must use https in production, unless Keystone runs on the same machine.");
+    }
+    if (serviceKey !== null && serviceKey.length < 32)
+        throw invalid("KEYSTONE_SERVICE_KEY must have at least 32 characters, generated from secure random bytes.");
+    return { url: url?.replace(/\/+$/, "") ?? null, serviceKey,
+        timeoutMs: integer(env, "KEYSTONE_TIMEOUT_MS", 10000, 600000),
+        askTimeoutMs: integer(env, "KEYSTONE_ASK_TIMEOUT_MS", 90000, 600000) };
+}
+module.exports = { readApplicationConfig, readDatabaseConfig, readKeystoneConfig };

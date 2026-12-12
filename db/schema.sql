@@ -30,14 +30,14 @@ CREATE TABLE identity.users (
     sso_issuer text NOT NULL CHECK (btrim(sso_issuer) <> ''),
     sso_subject text NOT NULL CHECK (btrim(sso_subject) <> ''),
     display_name text NOT NULL CHECK (btrim(display_name) <> ''),
-    role text NOT NULL CHECK (role IN ('employee', 'manager', 'hr')),
+    role text NOT NULL CHECK (role IN ('employee', 'manager', 'hr', 'knowledge_admin')),
     team_id bigint,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT users_sso_identity_key UNIQUE (sso_issuer, sso_subject),
     CONSTRAINT users_role_team_check CHECK (
         (role = 'employee' AND team_id IS NOT NULL)
-        OR (role IN ('manager', 'hr') AND team_id IS NULL)
+        OR (role IN ('manager', 'hr', 'knowledge_admin') AND team_id IS NULL)
     )
 );
 

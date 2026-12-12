@@ -36,3 +36,8 @@ Desktop.ini
 *.tmp
 *.temp
 *.bak
+
+# Keystone (Python) service
+.venv/
+__pycache__/
+.pytest_cache/

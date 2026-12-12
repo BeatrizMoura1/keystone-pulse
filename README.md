@@ -111,3 +111,28 @@ The check-in opens Friday–Sunday in Europe/Lisbon. Manager/HR reporting covers
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the current Render + Neon runbook, verified database TLS, secrets, HTTPS/proxy trust and the known single-instance academic/demo MemoryStore limitation. Restarts require signing in again; application data remains in PostgreSQL. FEUP is an alternative assignment infrastructure option, not the current production database.
 
 Requirements: [SPEC.md](SPEC.md). Development rules: [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md). Visual references: [docs/mockups/](docs/mockups/).
+
+## Keystone assistant (Assignment 3 merger)
+
+TeamPulse now includes **Ask Keystone**, an assistant that answers from company documents with citations and from
+the wellbeing data each role may already see, plus a fourth Demo Access account, the **Knowledge admin** (Rui
+Carvalho), who manages the documents and reads ratings and unanswered questions. Scope: [SPEC.md section 11](SPEC.md#11-assignment-3-merger-with-keystone);
+design, data model, API and test results: [docs/MERGER.md](docs/MERGER.md); API contract:
+[contracts/keystone-api-v1.json](contracts/keystone-api-v1.json).
+
+Keystone is a separate Python service in [`keystone/`](keystone/README.md) that uses the same PostgreSQL database.
+Locally, after the TeamPulse setup above (`db:init`, `db:migrate`, `db:seed:demo`):
+
+```sh
+cd keystone
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements-tests.txt
+cp .env.example .env            # set GEMINI_API_KEY, DATABASE_URL and KEYSTONE_SERVICE_KEY
+.venv/bin/python -m db.reset    # creates the knowledge schema and loads the sample documents
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Then set `KEYSTONE_URL=http://127.0.0.1:8000` and the same `KEYSTONE_SERVICE_KEY` in TeamPulse's `.env` and run
+`npm start`. Without these two values TeamPulse runs as before and Ask Keystone says it is not connected.
+
+Tests: `npm test` (TeamPulse, includes the merger tests) and `cd keystone && .venv/bin/python -m pytest -q`
+(Keystone, uses a disposable local database `keystone_pulse_test`). No test calls Gemini.

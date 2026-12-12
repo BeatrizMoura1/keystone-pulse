@@ -7,6 +7,8 @@ import { createReportingApi, emptyOverview, renderOverview } from "./reporting.m
 import { createActionsApi, renderActionPlans, renderActionForm } from "./actions.mjs";
 import { createHrActivitiesApi, renderHrActivities, renderHrActivityForm } from "./hr-activities.mjs";
 import { createEventsApi, renderEventForm } from "./team-events.mjs";
+import { createAssistantApi, renderAssistantView, loadAssistant, bindAssistant, resetAssistantState } from "./assistant.mjs";
+import { createKnowledgeAdminApi, ADMIN_ROUTES, renderDocuments, renderRatings, renderUnanswered, bindDocuments } from "./knowledge-admin.mjs";
 
 const source = document.querySelector('meta[name="teampulse-data-source"]').content;
 const api = createEmployeeApi(source);
@@ -14,6 +16,8 @@ const reportingApi = createReportingApi(source);
 const actionsApi = createActionsApi(source);
 const hrActivitiesApi = createHrActivitiesApi(source);
 const eventsApi = createEventsApi(source);
+const assistantApi = createAssistantApi();
+const knowledgeAdminApi = createKnowledgeAdminApi();
 let demoAccessEnabled = source !== "postgres", demoAccessMessage = "", accessSubmitting = false;
 let activityFilters = {}, hrActivityPrefill = {}, actionMonth = "";
 const activitiesDemo = source === "demo";
@@ -22,10 +26,12 @@ const main = document.querySelector("main");
 const dialog = document.querySelector("#detail-dialog");
 const navigation = [
     ["home", "Home", "home"], ["check-in", "Check-in", "check"],
-    ["history", "My Wellbeing", "chart"], ["support", "Support", "heart"]
+    ["history", "My Wellbeing", "chart"], ["support", "Support", "heart"], ["assistant", "Ask Keystone", "message"]
 ];
+const adminNavigation = [["documents", "Documents", "layers"], ["ratings", "Ratings", "check"],
+    ["unanswered", "Unanswered questions", "compass"], ["assistant", "Ask Keystone", "message"]];
 const ACCESS_KEY = "teampulse.prototype-role.v1";
-const roleNames = { employee: "Employee", manager: "Manager", hr: "People" };
+const roleNames = { employee: "Employee", manager: "Manager", hr: "People", knowledge_admin: "Knowledge admin" };
 // This remembers DEMO navigation only. It grants no API/backend permissions.
 let rememberedRole = null;
 try { const saved = sessionStorage.getItem(ACCESS_KEY); if (["demo", "postgres"].includes(source) && Object.hasOwn(roleNames, saved)) rememberedRole = saved; } catch { /* A prototype also works without storage. */ }
@@ -42,6 +48,34 @@ function showError(error, target = main) {
     target.innerHTML = `<div class="error-panel" role="alert"><p>${e(error.message || "Something went wrong. Please try again.")}</p><button class="button secondary" data-retry>Try again</button></div>`;
 }
 function activeRoute() { return [...navigation.map(([id]) => id), "sessions"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home"; }
+function assistantHandlers() {
+    return { openDialog, toast, createAction: (prefill) => showActionForm(prefill),
+        draftActivity: (prefill) => { hrActivityPrefill = prefill; navigate("activity-create"); } };
+}
+async function assistantView() { await loadAssistant(assistantApi); return renderAssistantView(state.role); }
+async function renderKnowledgeAdmin(id) {
+    setWorkspaceVisible(true);
+    const route = ADMIN_ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "documents";
+    document.querySelector("#employee-nav").innerHTML = adminNavigation.map(([key, title, symbol]) => `<a href="#${key}" class="nav-link" ${key === route ? 'aria-current="page"' : ""}>${icon(symbol)}${e(title)}</a>`).join("");
+    document.title = `${adminNavigation.find(([key]) => key === route)[1]} · TeamPulse`;
+    main.setAttribute("aria-busy", "true");
+    try {
+        if (route === "assistant") {
+            await loadAssistant(assistantApi); if (id !== state.renderId) return;
+            main.innerHTML = renderAssistantView("knowledge_admin"); bindAssistant("knowledge_admin", assistantApi, assistantHandlers());
+        } else if (route === "documents") {
+            const data = await knowledgeAdminApi.documents(); if (id !== state.renderId) return;
+            main.innerHTML = renderDocuments(data);
+            bindDocuments(knowledgeAdminApi, { openDialog, toast, closeDialog: () => dialog.close(), rerender: render });
+        } else {
+            const rows = await (route === "ratings" ? knowledgeAdminApi.ratings() : knowledgeAdminApi.unanswered());
+            if (id !== state.renderId) return;
+            main.innerHTML = route === "ratings" ? renderRatings(rows) : renderUnanswered(rows);
+        }
+    } catch (error) { if (id === state.renderId) showError(error); }
+    finally { if (id === state.renderId) main.removeAttribute("aria-busy"); }
+    document.querySelector("#page-title")?.focus({ preventScroll: true });
+}
 function navigate(route) { if (location.hash === `#${route}`) render(); else location.hash = route; }
 function metric(label, value, delta, symbol, direction) {
     return `<article class="card metric"><div class="metric-top"><span class="metric-icon">${icon(symbol)}</span>${e(label)}</div><div class="metric-value"><strong>${Number(value).toFixed(1)}<small>/ 10</small></strong><span class="level">${value >= 7 ? "Upper range" : value >= 4 ? "Mid-range" : "Lower range"}</span></div><span class="change">${renderChange(delta, direction)}</span></article>`;
@@ -139,18 +173,27 @@ async function render() {
         try { await api.endPrototypeSession?.(); } catch { /* Access still stays closed if the service is unavailable. */ }
     }
     if (!state.role) { showAccess(); return; }
+    if (state.role === "knowledge_admin") { await renderKnowledgeAdmin(id); return; }
     // No Employee API calls or private data are used in the other role entries.
     if (state.role !== "employee") {
         setWorkspaceVisible(true);
         const manager = state.role === "manager", route = manager ? "manager" : "organization";
+        const assistantRoute = location.hash === "#assistant";
         const actionPlans = manager && location.hash === "#action-plans";
         const activityForm = !manager && (location.hash === "#activity-create" || /^#activity-edit-[1-9]\d*$/.test(location.hash));
         const activities = !manager && (location.hash === "#activities" || activityForm);
-        const title = activities ? "Insights & Activities" : actionPlans ? "Action Plans" : manager ? "Overview & Trends" : "Organization";
-        document.querySelector("#employee-nav").innerHTML = `<a href="#${route}" class="nav-link"${!actionPlans ? ' aria-current="page"' : ""}>${icon("chart")}${manager ? "Overview & Trends" : "Organization"}</a>${manager ? `<a href="#action-plans" class="nav-link"${actionPlans ? ' aria-current="page"' : ""}>${icon("check")}Action Plans</a>` : ""}`;
+        const title = assistantRoute ? "Ask Keystone" : activities ? "Insights & Activities" : actionPlans ? "Action Plans" : manager ? "Overview & Trends" : "Organization";
+        const assistantLink = `<a href="#assistant" class="nav-link"${assistantRoute ? ' aria-current="page"' : ""}>${icon("message")}Ask Keystone</a>`;
+        document.querySelector("#employee-nav").innerHTML = `<a href="#${route}" class="nav-link"${!actionPlans && !assistantRoute ? ' aria-current="page"' : ""}>${icon("chart")}${manager ? "Overview & Trends" : "Organization"}</a>${manager ? `<a href="#action-plans" class="nav-link"${actionPlans ? ' aria-current="page"' : ""}>${icon("check")}Action Plans</a>` : ""}${assistantLink}`;
         document.title = `${title} · TeamPulse`;
-        if (!manager) document.querySelector("#employee-nav").innerHTML = `<a href="#organization" class="nav-link"${!activities ? ' aria-current="page"' : ""}>${icon("building")}Organization</a><a href="#activities" class="nav-link"${activities ? ' aria-current="page"' : ""}>${icon("sparkle")}Insights &amp; Activities</a>`;
+        if (!manager) document.querySelector("#employee-nav").innerHTML = `<a href="#organization" class="nav-link"${!activities && !assistantRoute ? ' aria-current="page"' : ""}>${icon("building")}Organization</a><a href="#activities" class="nav-link"${activities ? ' aria-current="page"' : ""}>${icon("sparkle")}Insights &amp; Activities</a>${assistantLink}`;
         main.setAttribute("aria-busy", "true");
+        if (assistantRoute) {
+            try { await loadAssistant(assistantApi); if (id !== state.renderId) return; main.innerHTML = renderAssistantView(state.role); bindAssistant(state.role, assistantApi, assistantHandlers()); }
+            finally { if (id === state.renderId) main.removeAttribute("aria-busy"); }
+            document.querySelector("#page-title")?.focus({ preventScroll: true });
+            return;
+        }
         if (activities) {
             try {
                 const data = await hrActivitiesApi.list();
@@ -225,12 +268,13 @@ async function render() {
     document.title = `${route === "sessions" ? "Support" : navigation.find(([key]) => key === route)[1]} · TeamPulse`;
     main.setAttribute("aria-busy", "true");
     try {
-        const views = { home: homeView, "check-in": checkinView, history: historyView, support: supportView, sessions: sessionsView };
+        const views = { home: homeView, "check-in": checkinView, history: historyView, support: supportView, sessions: sessionsView, assistant: assistantView };
         const content = await views[route]();
         if (id !== state.renderId) return;
         main.innerHTML = content;
         if (route === "check-in") bindCheckin();
         if (route === "history") bindHistory();
+        if (route === "assistant") bindAssistant("employee", assistantApi, assistantHandlers());
         document.querySelector("#page-title")?.focus({ preventScroll: true });
         window.scrollTo({ top: 0 });
     } catch (error) { if (id === state.renderId) showError(error); }
@@ -457,7 +501,7 @@ document.addEventListener("click", async (event) => {
         if (information) openDialog(information[0], `<p class="subtitle">${information[1]}</p>`);
         return;
     }
-    if (button.hasAttribute("data-retry")) { if (state.employee) render(); else start(); return; }
+    if (button.hasAttribute("data-retry")) { if (state.employee || state.role) render(); else start(); return; }
     if (state.role !== "employee") return;
     try {
         if (button.dataset.activity) await showActivity(button.dataset.activity);
@@ -512,7 +556,7 @@ document.querySelectorAll("[data-icon]").forEach((item) => { item.innerHTML = ic
 function setPrototypeRole(role) {
     state.role = role; state.employee = null;
     state.reportingData = null; state.reportingAccessError = false; state.reportMetric = "wellbeing"; state.reportScope = null;
-    activityFilters = {}; hrActivityPrefill = {}; actionMonth = "";
+    activityFilters = {}; hrActivityPrefill = {}; actionMonth = ""; resetAssistantState();
     // Do not touch teampulse.employee-demo.v1: check-ins/bookings survive entry changes.
     if (["demo", "postgres"].includes(source)) { try { sessionStorage.setItem(ACCESS_KEY, role ?? ""); } catch { /* In-memory prototype navigation remains available. */ } }
 }
@@ -522,16 +566,17 @@ function setWorkspaceVisible(visible) {
     document.body?.classList.toggle("auth-mode", !visible);
     const skip = document.querySelector(".skip-link"); if (skip) skip.setAttribute("href", visible ? "#main-content" : "#prototype-content");
     const role = document.querySelector("#role-badge"); if (role) role.innerHTML = `${icon("people")}<span>${roleNames[state.role] ?? "Employee"}</span>`;
-    const privacyLabel = document.querySelector("#privacy-label"); if (privacyLabel) privacyLabel.textContent = state.role === "employee" ? "Anonymous space" : "Aggregated view";
+    const privacyLabel = document.querySelector("#privacy-label"); if (privacyLabel) privacyLabel.textContent = state.role === "employee" ? "Anonymous space" : state.role === "knowledge_admin" ? "No wellbeing data" : "Aggregated view";
     const notice = document.querySelector(".demo-notice");
     if (notice) {
         // Retain the approved footer's layout while accurately identifying which
         // data now persists on the server. No styling or check-in copy changes.
         notice.hidden = !["demo", "postgres"].includes(source);
         if (source === "postgres") notice.textContent = state.role === "employee" ? "MVP demo · Check-ins, activities and private appointments saved in PostgreSQL."
-            : "Prototype · Aggregated data only; unavailable insights stay hidden.";
+            : state.role === "knowledge_admin" ? "MVP demo · Keystone documents, chats and ratings saved in PostgreSQL."
+                : "Prototype · Aggregated data only; unavailable insights stay hidden.";
     }
-    const brand = document.querySelector(".brand"); if (brand) brand.setAttribute("href", state.role === "manager" ? "#manager" : state.role === "hr" ? "#organization" : "#home");
+    const brand = document.querySelector(".brand"); if (brand) brand.setAttribute("href", state.role === "manager" ? "#manager" : state.role === "hr" ? "#organization" : state.role === "knowledge_admin" ? "#documents" : "#home");
 }
 function updateDemoControls() {
     document.querySelectorAll('#prototype-form input, #prototype-form button[type="submit"]').forEach((node) => {
@@ -554,10 +599,11 @@ document.querySelector("#prototype-form")?.addEventListener("submit", async (eve
     accessSubmitting = true; updateDemoControls();
     try {
         if (role === "employee") await api.startPrototypeSession?.();
+        else if (role === "knowledge_admin") { await api.endPrototypeSession?.(); await knowledgeAdminApi.startSession(); }
         else { await api.endPrototypeSession?.(); await reportingApi.startSession(role); }
         // Only enter a role space after the backend has created its session.
         setPrototypeRole(role);
-        location.hash = role === "employee" ? "#home" : role === "manager" ? "#manager" : "#organization";
+        location.hash = role === "employee" ? "#home" : role === "manager" ? "#manager" : role === "hr" ? "#organization" : "#documents";
         await render();
     } catch (error) { setPrototypeRole(null); showAccess(error.message); }
     finally { accessSubmitting = false; updateDemoControls(); }

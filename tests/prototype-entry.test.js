@@ -43,8 +43,8 @@ test("root opens Demo Access; role selection leads to isolated spaces and preser
         assert.equal(location.hash, "#home");
         assert.equal(access.hidden, true); assert.equal(workspace.hidden, false);
         assert(main.innerHTML.includes("Your Wellbeing Space"));
-        for (const label of ["Home", "Check-in", "My Wellbeing", "Support"]) assert(nav.innerHTML.includes(`>${label}</a>`));
-        assert.equal((nav.innerHTML.match(/class="nav-link"/g) || []).length, 4);
+        for (const label of ["Home", "Check-in", "My Wellbeing", "Support", "Ask Keystone"]) assert(nav.innerHTML.includes(`>${label}</a>`));
+        assert.equal((nav.innerHTML.match(/class="nav-link"/g) || []).length, 5);
         assert(!main.innerHTML.includes("Good afternoon"));
         location.hash = "#auth"; await routes.get("hashchange")();
         assert.equal(main.innerHTML, ""); assert.equal(access.hidden, false);

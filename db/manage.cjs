@@ -37,6 +37,10 @@ async function migrations(db) {
         for (const name of ["team_actions_description_check", "activities_insight_source_check"])
             if (!constraints.some((c) => c.conname === name)) throw fail(`Missing ${name}; inspect the partially upgraded schema.`);
     }
+    // Keystone merger: the Knowledge admin role extends the existing role check.
+    const { rows: [roleCheck] } = await db.query(`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+        WHERE conrelid = 'identity.users'::regclass AND conname = 'users_role_check'`);
+    if (!roleCheck?.definition.includes("knowledge_admin")) pending.push("20261212_knowledge_admin_role.sql");
     return pending;
 }
 // The existing services retain transactions and authorization. Nest only their

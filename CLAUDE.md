@@ -418,3 +418,19 @@ A feature is considered complete only when:
 - relevant automated tests pass;
 - the affected flow works manually;
 - no unrelated functionality has been broken.
+
+---
+
+## Keystone merger (Assignment 3)
+
+- Scope is `SPEC.md` section 11. The Keystone service lives in `keystone/` (Python 3.13, FastAPI, psycopg 3) and
+  owns only the `knowledge` schema; it never reads `wellbeing` or `private` tables.
+- Gate before generate: wellbeing data reaches the LLM only through `server/assistant-context.js`, built from DTOs
+  that TeamPulse already releases to that role. Never add a field there that is not on that role's dashboard.
+- Documents are filtered in SQL by audience before any text reaches the LLM; the leak tests in
+  `keystone/tests/test_permissions.py` must always pass.
+- All LLM calls go through `generate()` in `keystone/app/llm.py`; tests replace it with a fake.
+- The LLM suggests, a person decides: suggestions only prefill existing forms. Keep at most three, validated
+  against the user's own context.
+- The Knowledge admin never sees names, nor Manager/HR question or answer text.
+- Any change to the service API updates `contracts/keystone-api-v1.json` and both contract tests.
